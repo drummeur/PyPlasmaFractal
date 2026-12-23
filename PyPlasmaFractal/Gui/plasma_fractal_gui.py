@@ -2,26 +2,30 @@
 from pathlib import Path
 from typing import *
 
-import imgui
+from imgui_bundle import (
+    imgui,
+    imgui_ctx,
+)
 
 from Model.Config import ConfigPathManager
+from Model.Io.ShaderRegistry import ShaderRegistry
+from Model.Parameter.ShaderFunctionParameters import ShaderParameters
 from Model.Params import PlasmaFractalParams
 from Model.Storage import FunctionRegistry
-from Model.TypeModel import ShaderFunctionType
-from Util import modify_rgba_color_hsv
+from Model.TypeModel import ShaderType
 from .Common import (
     GuiNotification,
     confirm_dialog,
     imgui_helper as ih,
+)
+from .Common.ParameterControl import (
+    parameter_control,
 )
 from .Managers import (
     NotificationManager,
     WindowFadeManager,
 )
 from .Tabs import (
-    ColorTab,
-    FeedbackTab,
-    NoiseTab,
     PresetTab,
     RecordingTab,
 )
@@ -44,7 +48,7 @@ class PlasmaFractalGui:
     def __init__(
             self,
             path_manager: ConfigPathManager,
-            function_registries: Dict[ShaderFunctionType, FunctionRegistry],
+            function_registries: Dict[ShaderType, FunctionRegistry],
             recording_directory: Union[Path, str],
             default_recording_fps: int
     ):
@@ -64,19 +68,14 @@ class PlasmaFractalGui:
         self.notifications = NotificationManager[GuiNotification]()
 
         # Initialize tab objects
-
-        noise_function_registry = function_registries[ShaderFunctionType.NOISE]
-        blend_function_registry = function_registries[ShaderFunctionType.BLEND]
-        warp_function_registry = function_registries[ShaderFunctionType.WARP]
-        color_function_registry = function_registries[ShaderFunctionType.COLOR]
-
-        self.noise_tab = NoiseTab(noise_function_registry)
-        self.feedback_tab = FeedbackTab(blend_function_registry, warp_function_registry, noise_function_registry)
-        self.color_tab = ColorTab(color_function_registry)
         self.preset_tab = PresetTab(path_manager, self.notifications)
         self.recording_tab = RecordingTab(recording_directory, default_recording_fps, self.notifications)
 
-    def update(self, params: PlasmaFractalParams):
+    def update(
+        self,
+        new_params: ShaderParameters,
+        registry: ShaderRegistry
+    ):
         """
         Updates the UI elements in the control panel for managing plasma fractal visualization settings.
 
@@ -85,83 +84,67 @@ class PlasmaFractalGui:
 
         Args:
             params (PlasmaFractalParams): The current settings of the plasma fractal that can be adjusted via the UI.
+            :param registry:
+            :param params:
+            :param new_params:
         """
-        style = imgui.get_style()
-        new_hdr_color = modify_rgba_color_hsv(style.colors[imgui.COLOR_HEADER], -0.05, 1.0, 1.0)
+        with imgui_ctx.begin("Control Panel"):
 
-        with imgui.styled(imgui.STYLE_ALPHA, self.fade_manager.alpha), imgui.colored(
-                imgui.COLOR_HEADER, *new_hdr_color
-        ):
+            # Fade the control panel in or out based on mouse activity and window state
+            self.fade_manager.update(
+                imgui.get_mouse_pos(),
+                True,
+                #imgui.is_window_focused(imgui.FocusedFlags_.any_window),
+                imgui.get_window_pos(),
+                imgui.get_window_size()
+            )
 
-            imgui.set_next_window_size(400, 800, imgui.FIRST_USE_EVER)
-            with imgui.begin("Control Panel"):
+            self.update_main_controls(new_params, registry)
 
-                # Fade the control panel in or out based on mouse activity and window state
-                self.fade_manager.update(
-                    imgui.get_mouse_pos(),
-                    imgui.is_window_focused(imgui.FOCUS_ANY_WINDOW),
-                    imgui.get_window_position(),
-                    imgui.get_window_size()
-                )
+            with imgui_ctx.begin_tab_bar("Control Tabs") as tab_bar:
+                if tab_bar:
+                    with imgui_ctx.begin_tab_item("Noise") as noise_tab:
+                        if noise_tab:
+                            parameter_control(new_params.noise, registry, "Noise")
 
-                self.update_main_controls(params)
+                    with imgui_ctx.begin_tab_item("Feedback") as feedback_tab:
+                        if feedback_tab:
+                            parameter_control(new_params.feedback, registry, "Feedback")
 
-                with imgui.begin_tab_bar("Control Tabs") as tab_bar:
-                    if tab_bar.opened:
-                        with imgui.begin_tab_item("Noise") as noise_tab:
-                            if noise_tab.selected:
-                                self.noise_tab.update(params)
+                    with imgui_ctx.begin_tab_item("Color") as color_tab:
+                        if color_tab:
+                            parameter_control(new_params.color, registry, "Color")
 
-                        with imgui.begin_tab_item("Feedback") as feedback_tab:
-                            if feedback_tab.selected:
-                                self.feedback_tab.update(params)
+                    with imgui_ctx.begin_tab_item("Presets") as presets_tab:
+                        if presets_tab:
 
-                        with imgui.begin_tab_item("Color") as color_tab:
-                            if color_tab.selected:
-                                self.color_tab.update(params)
+                            self.preset_tab.update(new_params)
 
-                        with imgui.begin_tab_item("Presets") as presets_tab:
-                            if presets_tab.selected:
-                                self.preset_tab.update(params)
+                    with imgui_ctx.begin_tab_item("Recording") as recording_tab:
+                        if recording_tab:
+                            self.recording_tab.update()
 
-                        with imgui.begin_tab_item("Recording") as recording_tab:
-                            if recording_tab.selected:
-                                self.recording_tab.update()
-
-    def update_main_controls(self, params: PlasmaFractalParams):
-        """
-        Draws the main controls that appear above the tabs.
-
-        Args:
-            params (PlasmaFractalParams): The current settings of the plasma fractal.
-        """
-
-        # line:
-        #   randomize button
+    def update_main_controls(
+        self,
+        params: ShaderParameters,
+        registry: ShaderRegistry
+    ):
         if imgui.button("Randomize"):
             params.randomize()
 
         imgui.same_line()
 
-        self.show_reset_button_and_confirm_dialog(params)
+        # todo: confirm dialog
+        if imgui.button("Reset"):
+            params.reset()
 
-        #   fps
-        self.display_fps_same_line()
+        # todo: FPS display
 
-        # speed slider
-        width = imgui.get_content_region_available_width()
-        imgui.set_next_item_width(width - 160)
-        ih.slider_float("Speed", params, 'speed', min_value=0.01, max_value=10.0, flags=imgui.SLIDER_FLAGS_LOGARITHMIC)
+        parameter_control(params.speed, registry, "main")
+        parameter_control(params.paused, registry, "main")
 
-        # line:
-        #   step frame button
         if imgui.button("Step"):
-            print("Stepping")
-
-        imgui.same_line()
-        #   pause checkbox
-        ih.checkbox("Paused", self, attr='animation_paused')
-        imgui.spacing()
+            print("STEP")
 
     def show_reset_button_and_confirm_dialog(self, params: PlasmaFractalParams):
         """
@@ -190,10 +173,12 @@ class PlasmaFractalGui:
                 0.2,
                 1.0,
                 0.2,
+                1.0,
             ) if abs(self.actual_fps - self.desired_fps) <= tolerance else (
                 1.0,
                 0.9,
                 0.2,
+                1.0,
             )
             fps_text = f"FPS: {self.actual_fps:.0f}"
         else:
@@ -201,21 +186,22 @@ class PlasmaFractalGui:
                 1.0,
                 0.9,
                 0.2,
+                1.0,
             )
             fps_text = "FPS: N/A"
 
-        content_width = imgui.get_content_region_available_width()
-        fps_text_width = imgui.calc_text_size(fps_text)[0]
+            # content_width = imgui.get_content_region_available_width()
+            fps_text_width = imgui.calc_text_size(fps_text)[0]
 
-        width = imgui.get_window_width()
-        border_width = 1  # 1 pixel on each side
-        item_inset = 7  # 7 pixels from the border
+            width = imgui.get_window_width()
+            border_width = 1  # 1 pixel on each side
+            item_inset = 7  # 7 pixels from the border
 
-        total_inset = fps_text_width + border_width + item_inset - 1  # it's off by 1, idk why
+            total_inset = fps_text_width + border_width + item_inset - 1  # it's off by 1, idk why
 
-        # Add spacing to align FPS text to the right
-        # imgui.same_line(content_width - fps_text_width)
-        imgui.same_line(width - total_inset)
-        imgui.text_colored(fps_text, *color)
+            # Add spacing to align FPS text to the right
+            # imgui.same_line(content_width - fps_text_width)
+            imgui.same_line(width - total_inset)
+            imgui.text_colored(color, fps_text)
 
-        imgui.spacing()
+            imgui.spacing()

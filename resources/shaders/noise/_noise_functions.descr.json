@@ -1,0 +1,50 @@
+{
+  "description": {
+    "noise": "Noise Algorithms"
+  },
+  "functions": {
+    "noise": [
+      {
+        "name": "perlin_3d",
+        "display_name": "Perlin",
+        "description": "Generates smooth, gradient noise.",
+        "min": -1.0,
+        "max": 1.0,
+        "params": [],
+        "remove_params": [
+          "variance"
+        ]
+      },
+      {
+        "name": "simplex_perlin_3d",
+        "display_name": "Simplex",
+        "description": "A variation of Perlin noise with more variety and contrast.",
+        "min": -1.0,
+        "max": 1.0,
+        "params": [],
+        "remove_params": [
+          "variance"
+        ]
+      },
+      {
+        "name": "cellular_3d",
+        "display_name": "Cellular",
+        "description": "Produces a pattern based on cell-like structures.",
+        "min": -1.0,
+        "max": 1.0,
+        "params": []
+      },
+      {
+        "name": "value_3d",
+        "display_name": "Value",
+        "description": "A simple noise algorithm that produces a grid-like pattern.",
+        "min": 0.0,
+        "max": 1.0,
+        "params": [],
+        "remove_params": [
+          "variance"
+        ]
+      }
+    ]
+  }
+}

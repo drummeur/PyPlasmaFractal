@@ -1,8 +1,7 @@
-import logging
 from pathlib import Path
 from typing import *
 
-import imgui
+from imgui_bundle import imgui
 
 
 class Icons:
@@ -50,14 +49,15 @@ class Icons:
         flat_glyph_ranges.append(0)  # Zero-terminate the array
 
         # Define glyph ranges for specific icons
-        glyph_range_object = imgui.core.GlyphRanges(flat_glyph_ranges)
+        # glyph_range_object = imgui.core.GlyphRanges(flat_glyph_ranges)
 
         # Configuration for merging fonts
-        config = imgui.core.FontConfig(merge_mode=True)
+        # config = imgui.core.FontConfig(merge_mode=True)
 
         # Add the font to imgui
-        logging.debug(f"Loading font from: {font_path}")
-        fonts.add_font_from_file_ttf(str(font_path), font_size, font_config=config, glyph_ranges=glyph_range_object)
+        # logging.debug(f"Loading font from: {font_path}")
+        # fonts.add_font_from_file_ttf(str(font_path), font_size, font_config=config, glyph_ranges=glyph_range_object)
+        fonts.add_font_from_file_ttf(str(font_path), font_size)
 
     @staticmethod
     def _determine_glyph_ranges() -> List[Tuple[int, int]]:

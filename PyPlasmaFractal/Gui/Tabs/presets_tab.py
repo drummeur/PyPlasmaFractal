@@ -1,7 +1,8 @@
+import json
 import logging
 from pathlib import Path
 
-import imgui
+from imgui_bundle import imgui
 
 from Model.Storage import resource_path
 from PyPlasmaFractal.Gui.Common import (
@@ -66,19 +67,25 @@ class PresetTab:
         """
         Displays the available presets in a list box.
         """
-        width = imgui.get_content_region_available_width()
+        width = imgui.get_content_region_avail().x
 
         imgui.spacing()
         imgui.text("Available Presets (* marks built-ins):")
         imgui.spacing()
 
-        if imgui.begin_list_box("##AvailablePresets", width, 450):
+        if imgui.begin_list_box(
+                "##AvailablePresets",
+                (
+                        width,
+                        450,
+                )
+        ):
 
             for i, preset in enumerate(self.preset_list):
 
                 display_name = f"* {preset.name}" if preset.storage == self.storage_manager.app_storage else preset.name
                 opened, _ = imgui.selectable(
-                    display_name, self.selected_preset_index == i, flags=imgui.SELECTABLE_ALLOW_DOUBLE_CLICK
+                    display_name, self.selected_preset_index == i, flags=imgui.SelectableFlags_.allow_double_click
                 )
 
                 if opened:
@@ -149,6 +156,15 @@ class PresetTab:
 
         self.preset_list = self.storage_manager.list()
         self.selected_preset_index = -1
+
+    def apply_preset(self, params):
+        preset = self.get_current_preset()
+        path = preset.storage.directory / preset.name
+        data = None
+        with path.open("r") as fin:
+            data = json.load(path)
+
+
 
     def apply_current_preset(self, params: PlasmaFractalParams):
 

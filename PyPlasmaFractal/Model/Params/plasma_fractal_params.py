@@ -2,18 +2,19 @@ import math
 import random
 from typing import (
     Any,
-    Dict,
     List,
 )
 
 from .fractal_noise_params import FractalNoiseParams
+from ..Io.ShaderRegistry import (
+    ShaderRegistry,
+)
 from ..Storage import (
     FunctionInfo,
-    FunctionRegistry,
     SerializableConfig,
 )
 from ..TypeModel import (
-    ShaderFunctionType,
+    ShaderType,
     Vec2,
 )
 
@@ -33,7 +34,7 @@ def _random_bool():
 
 def _randomize_param(param_range):
     # int, float, color, angle, noise_algorithm, fractal_noise_params
-    match param_range.type.name:
+    match param_range.type:
         case "int":
             return random.randint(param_range.min, param_range.max)
         case "float":
@@ -79,26 +80,26 @@ class PlasmaFractalParams(SerializableConfig):
     OCTAVE_TIME_OFFSET_MIN = 0.0
     OCTAVE_TIME_OFFSET_MAX = 20.0
 
-    def __init__(self, shader_function_registries: Dict[ShaderFunctionType, FunctionRegistry]):
+    def __init__(self, shader_function_registries: ShaderRegistry):
         super().__init__()
 
         # Initialize private variables (not serialized)
         self._shader_function_registries = shader_function_registries
-        self._noise_function_registry = shader_function_registries[ShaderFunctionType.NOISE]
-        self._blend_function_registry = shader_function_registries[ShaderFunctionType.BLEND]
-        self._warp_function_registry = shader_function_registries[ShaderFunctionType.WARP]
-        self._color_function_registry = shader_function_registries[ShaderFunctionType.COLOR]
+        self._noise_function_registry = shader_function_registries[ShaderType.NOISE]
+        self._blend_function_registry = shader_function_registries[ShaderType.BLEND]
+        self._warp_function_registry = shader_function_registries[ShaderType.WARP]
+        self._color_function_registry = shader_function_registries[ShaderType.COLOR]
 
         # Initialize general settings
         self.speed = 1.0
 
         # Initialize basic noise parameters
         self.noise = FractalNoiseParams()
-        self.noise.noise_algorithm = self._noise_function_registry.get_function_keys()[0]
+        self.noise.noise_algorithm = self._noise_function_registry.default
 
         # Initialize warp noise parameters, with some different defaults
         self.warp_noise = FractalNoiseParams()
-        self.warp_noise.noise_algorithm = self._noise_function_registry.get_function_keys()[0]
+        self.warp_noise.noise_algorithm = self._noise_function_registry.default
         self.warp_noise.gain = 0.3
         self.warp_noise.time_offset = 42.0  # Use different time offset, to ensure different appearance
 
@@ -113,8 +114,8 @@ class PlasmaFractalParams(SerializableConfig):
         self.show_only_warp_noise = False
 
         # Feedback blend function settings
-        self.feedback_function = self._blend_function_registry.get_function_keys()[0]  # Default to first function
-        self.feedback_params = self._blend_function_registry.get_all_param_defaults()
+        self.feedback_function = self._blend_function_registry.default
+        self.feedback_params = self._blend_function_registry.get_default_parameters()
 
         # Feedback color adjust settings
         self.enable_feedback_color_adjust = False
@@ -127,39 +128,40 @@ class PlasmaFractalParams(SerializableConfig):
         self.feedback_blur_radius_power = 1.0
 
         # Warp settings for feedback
-        self.warp_function = self._warp_function_registry.get_function_keys()[0]  # Default to first function
-        self.warp_params = self._warp_function_registry.get_all_param_defaults()
+        self.warp_function = self._warp_function_registry.default  # Default to first function
+        self.warp_params = self._warp_function_registry.get_default_parameters()
 
         # COLOR
-        self.color_function = self._color_function_registry.get_function_keys()[0]  # Default to first function
-        self.color_params = self._color_function_registry.get_all_param_defaults()
+        self.color_function = self._color_function_registry.default
+        self.color_params = self._color_function_registry.get_default_parameters()
 
         # Directional warp settings
         self.directional_warp = Vec2(0.0, 0.0)
 
     def get_current_feedback_blend_function_info(self) -> FunctionInfo:
         """ Return the current blend function info. """
-        return self._blend_function_registry.get_function_info(self.feedback_function)
+        return self.feedback_function
 
     def get_current_warp_function_info(self) -> FunctionInfo:
         """ Return the current warp function info. """
-        return self._warp_function_registry.get_function_info(self.warp_function)
+        return self.warp_function
 
     def get_current_color_function_info(self) -> FunctionInfo:
         """ Return the current color function info. """
-        return self._color_function_registry.get_function_info(self.color_function)
+        return self.color_function
 
     def get_current_feedback_params(self) -> List[Any]:
         """Get ordered parameter values for GLSL function call."""
-        return list(self.feedback_params[self.feedback_function].values())
+        return list(self.feedback_params[self.feedback_function.name].values())
 
     def get_current_warp_params(self) -> List[Any]:
         """Get ordered parameter values for GLSL function call."""
-        return list(self.warp_params[self.warp_function].values())
+        return list(self.warp_params[self.warp_function.name].values())
 
     def get_current_color_params(self) -> List[Any]:
         """Get ordered parameter values for GLSL function call."""
-        return list(self.color_params[self.color_function].values())
+        #return self.color_function.parameters
+        return list(self.color_params[self.color_function.name].values())
 
     def apply_defaults(self) -> None:
         """ Reset all attributes to their default values. """
@@ -172,7 +174,7 @@ class PlasmaFractalParams(SerializableConfig):
         self.randomize_color()
 
     def _randomize_noise(self, noise: FractalNoiseParams):
-        noise.noise_algorithm = random.choice(self._noise_function_registry.get_function_keys())
+        noise.noise_algorithm = random.choice(self._noise_function_registry.functions)
         noise.speed = random.uniform(PlasmaFractalParams.SPEED_MIN, PlasmaFractalParams.SPEED_MAX)
         noise.scale = random.uniform(PlasmaFractalParams.SCALE_MIN, PlasmaFractalParams.SCALE_MAX)
         noise.variance = random.uniform(PlasmaFractalParams.VARIANCE_MIN, PlasmaFractalParams.VARIANCE_MAX)
@@ -197,7 +199,7 @@ class PlasmaFractalParams(SerializableConfig):
     def randomize_feedback(self):
         # self.show_only_warp_noise = _random_bool()
 
-        self.feedback_function = random.choice(self._blend_function_registry.get_function_keys())
+        self.feedback_function = random.choice(self._blend_function_registry.functions)
 
         self.enable_feedback_blur = _random_bool()
         self.feedback_blur_radius = random.randint(1, 16)
@@ -296,7 +298,7 @@ class PlasmaFractalParams(SerializableConfig):
         param["hue_base_factor"] = random.uniform(0, 1)
 
     def randomize_color(self):
-        self.color_function = random.choice(self._color_function_registry.get_function_keys())
+        self.color_function = random.choice(self._color_function_registry.functions)
 
         # grayscale -- nothing to configure
 

@@ -1,4 +1,12 @@
-#include "common/transforms.glsl"
+#include "resources/shaders/common/transforms.glsl"
+
+uniform int u_octaves;                  // Number of noise octaves
+uniform float u_gain;                   // Gain factor decreasing amplitude each octave
+uniform float u_time_scale_factor;      // Time scaling per octave
+uniform float u_position_scale_factor;  // Position scaling per octave
+uniform float u_rotation_angle_increment; // Rotation angle increase per octave
+uniform float u_time_offset_increment;  // Time offset increase per octave
+uniform float u_variance;               // Variance parameter for noise
 
 // Computes fractal noise based on multiple octaves of a noise function.
 //
@@ -26,12 +34,8 @@
 //
 // Returns:
 // - float: The normalized grayscale noise value as a float, representing the combined effect of all octaves.
-
-float fractal_noise_single_<NOISE_FUNC>(
-        vec2 position, int octaves, float gain, float time_scale_factor, 
-        float position_scale_factor, float rotation_angle_increment, 
-        float time_offset_increment, float time, float variance) {
-
+float fractal_noise_single(vec2 position)
+{
     float amplitude = 1.0;        // Current amplitude for noise
     float total_amplitude = 0.0;   // Total amplitude for normalizing final noise value
     float grayscale = 0.0;        // Accumulated grayscale value from noise
@@ -39,30 +43,30 @@ float fractal_noise_single_<NOISE_FUNC>(
     float time_offset = 0.0;       // Current time offset for noise variation
 
     // Iterate over each octave to accumulate noise contributions
-    for(int i = 0; i < octaves; i++) {
+    for(int i = 0; i < u_octaves; i++) {
 
         // Adjust time and position scaling per octave
-        float time_scale_per_octave = pow(time_scale_factor, float(i)); 
-        float position_scale_per_octave = pow(position_scale_factor, float(i)); 
+        float time_scale_per_octave = pow(u_time_scale_factor, float(i));
+        float position_scale_per_octave = pow(u_position_scale_factor, float(i));
 
         // Apply rotation
-        current_angle += rotation_angle_increment;
+        current_angle += u_rotation_angle_increment;
         vec2 rotated_position = rotate2D(position, current_angle);
 
         // Calculate effective time including time scaling and offset
-        float effective_time = time * time_scale_per_octave + time_offset;
+        float effective_time = u_time * time_scale_per_octave + time_offset;
 
         // Create final position vector for noise
         vec3 pos = vec3(rotated_position * position_scale_per_octave, effective_time); 
 
         // Pass variance parameter to noise function
-        float noise_value = <NOISE_FUNC>_std(pos, variance);  
+        float noise_value = NOISE_FUNC(pos, variance);
 
         // Accumulate
         grayscale += noise_value * amplitude; // Weight noise by current amplitude
         total_amplitude += amplitude;  // Accumulate total amplitude for normalization
-        amplitude *= gain;  // Decrease amplitude for next octave
-        time_offset += time_offset_increment;  // Increment time offset
+        amplitude *= u_gain;  // Decrease amplitude for next octave
+        time_offset += u_time_offset_increment;  // Increment time offset
     }
 
     return grayscale / total_amplitude; // Normalize noise value

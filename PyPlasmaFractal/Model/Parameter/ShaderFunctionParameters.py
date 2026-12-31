@@ -143,8 +143,8 @@ class FeedbackParameters(ParameterGroup):
         self.noise: NoiseParameters
         self.warp: WarpParameters
 
-        self.insert(BoolParameter("enable", "Enable Feedback", "", False))
-        self.insert(BoolParameter("show_only_warp_noise", "Show Only Warp Noise", "", False))
+        self.insert(BoolParameter("enable", "Enable Feedback", "", False, allow_randomize=False))
+        self.insert(BoolParameter("show_only_warp_noise", "Show Only Warp Noise", "", False, allow_randomize=False))
 
         self.insert(BlendParameters("blend", "Blend", registry))
         self.insert(BlurParameters("blur", "Blur"))

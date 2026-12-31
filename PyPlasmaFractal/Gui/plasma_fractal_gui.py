@@ -140,7 +140,7 @@ class PlasmaFractalGui:
                         imgui.text("Recording Tab")
                         # self.recording_tab.update()
 
-    def show_reset_button_and_confirm_dialog(self, params: PlasmaFractalParams):
+    def show_reset_button_and_confirm_dialog(self, params):
         """
         Displays the "Reset to Defaults" button and handles the confirmation dialog.
 

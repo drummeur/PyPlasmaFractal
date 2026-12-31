@@ -8,7 +8,7 @@ class GlslTypeMapper:
     """
 
     @staticmethod
-    def get_glsl_type(param_type: str) -> str:
+    def get_glsl_type(param_type: str) -> str|None:
         """
         Gets the GLSL type corresponding to the given ParamType.
         """

@@ -2,6 +2,7 @@ from pathlib import Path
 
 from .PresetRegistry import PresetRegistry
 from .ShaderRegistry import ShaderRegistry
+from .TemplateRegistry import TemplateRegistry
 
 
 class IoManager:
@@ -31,3 +32,4 @@ class IoManager:
 
         self.shaders = ShaderRegistry(self.shaders_dir)
         self.presets = PresetRegistry(self.builtin_presets_dir, self.user_presets_dir)
+        self.templates = TemplateRegistry(self.shaders_dir)

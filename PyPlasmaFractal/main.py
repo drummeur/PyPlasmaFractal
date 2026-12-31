@@ -28,7 +28,7 @@ import moderngl
 from imgui_bundle import (
     imgui,
 )
-from imgui_bundle._imgui_bundle import implot
+from imgui_bundle import implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 
 from Gui import PlasmaFractalGui
@@ -50,17 +50,15 @@ from Model.Graphics import (
 )
 from Model.Io import IoManager
 from Model.Parameter.ShaderFunctionParameters import (
-    NoiseParameters,
     ShaderParameters,
 )
 
 from Model.Storage import (
-    JsonFileStorage,
-    StorageItemNotFoundError,
+
     resource_path,
 )
 from Model.TypeModel import (
-    ShaderType,
+
     Size2,
 )
 from Util import format_exception_ansi_colors
@@ -77,6 +75,13 @@ class PyPlasmaFractalApp:
         """
         Initializes logging and sets basic application constants.
         """
+        self.first_frame = None
+        self.im_gui_renderer = None
+        self.ctx = None
+        self.feedback_manager = None
+        self.windowed_size_pos = None
+        self.window = None
+        self.window_config_manager = None
         self.setup_logging()
 
         self.app_name = 'PyPlasmaFractal'
@@ -154,19 +159,7 @@ class PyPlasmaFractalApp:
             f'Loading configuration from {CONFIG_FILE_NAME} in directory "{self.path_manager.user_specific_path}"'
         )
 
-        storage = JsonFileStorage(self.path_manager.user_specific_path)
-        try:
-            data = storage.load(CONFIG_FILE_NAME)
-            self.old_params.merge_dict(data)
-        except StorageItemNotFoundError:
-            # No configuration file found, use default values
-            logging.warning(f"No configuration file found. Using default values.")
-        except Exception as e:
-            # Handle unexpected exceptions
-            logging.error(f"Failed to load configuration: {e}. Using default values.")
-            self.gui.notifications.push_notification(
-                GuiNotification.LOAD_CONFIG_ERROR, f"Failed to load configuration: {e}"
-            )
+        # todo: make it load again after serialization is fixed
 
 
 
@@ -177,9 +170,6 @@ class PyPlasmaFractalApp:
         )
 
         # todo: make it save again after serialization is fixed
-        storage = JsonFileStorage(
-            self.path_manager.user_specific_path
-        )  # storage.save(self.params.to_dict(), CONFIG_FILE_NAME)
 
     def initialize_glfw(self):
         """
@@ -189,10 +179,6 @@ class PyPlasmaFractalApp:
             # If the application is run as a bundle, add the location of the glfw DLLs to the search path to avoid errors.
             os.add_dll_directory(str(resource_path('')))
 
-        # Import glfw here after setting the DLL search path to avoid issues with the DLLs not being found
-        # global glfw
-        # import glfw
-
         if not glfw.init():
             raise Exception("Failed to initialize GLFW")
 
@@ -200,8 +186,8 @@ class PyPlasmaFractalApp:
 
         width, height, pos_x, pos_y = self.window_config_manager.get_config()
 
-        glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
-        glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
+        glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 4)
+        glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 0)
         glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
         glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, glfw.TRUE)
         glfw.window_hint(glfw.RESIZABLE, glfw.TRUE)
@@ -270,7 +256,7 @@ class PyPlasmaFractalApp:
         """
         Creates and configures the ModernGL context and associated feedback texture manager.
         """
-        self.ctx = moderngl.create_context()
+        self.ctx = moderngl.create_context(400)
 
         width, height = glfw.get_framebuffer_size(window)
 
@@ -369,7 +355,7 @@ class PyPlasmaFractalApp:
             self.feedback_manager.clear()
             self.first_frame = True
 
-        main_renderer.new_update_params(
+        main_renderer.update(
             self.params,
             self.feedback_manager.previous_texture,
             self.noise_timer.accumulated_time,
@@ -442,7 +428,7 @@ class PyPlasmaFractalApp:
         recording_tab = self.gui.recording_tab
 
         # If GUI recording state has changed, start or stop recording accordingly
-        if (notifyData := self.gui.notifications.pull_notification(GuiNotification.RECORDING_STATE_CHANGED)):
+        if notifyData := self.gui.notifications.pull_notification(GuiNotification.RECORDING_STATE_CHANGED):
 
             logging.debug(f"Recording state changed to: {notifyData['is_recording']}")
 
@@ -466,9 +452,9 @@ class PyPlasmaFractalApp:
                         fps=recording_tab.recording_fps,
                         quality=recording_tab.recording_quality
                     )
-                except Exception as e:
-                    logging.error(f"The recording could not be started: {e}")
-                    self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(e))
+                except Exception as ex:
+                    logging.error(f"The recording could not be started: {ex}")
+                    self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(ex))
 
                 # Configure timer for recording
                 self.timer.step_mode = True
@@ -478,9 +464,9 @@ class PyPlasmaFractalApp:
 
                 try:
                     self.recorder.stop_recording()
-                except Exception as e:
-                    logging.error(f"The recording could not be finished: {e}")
-                    self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(e))
+                except Exception as ex:
+                    logging.error(f"The recording could not be finished: {ex}")
+                    self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(ex))
 
                 recording_tab.recording_time = 0
 
@@ -497,9 +483,9 @@ class PyPlasmaFractalApp:
             self.timer.step(1.0 / self.recorder.fps)
             try:
                 self.recorder.capture_frame(self.feedback_manager.current_texture)
-            except Exception as e:
-                logging.error(f"Failed to capture frame: {e}")
-                self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(e))
+            except Exception as ex:
+                logging.error(f"Failed to capture frame: {ex}")
+                self.gui.notifications.push_notification(GuiNotification.RECORDING_ERROR, str(ex))
 
             recording_tab.recording_time = self.recorder.recording_time
 

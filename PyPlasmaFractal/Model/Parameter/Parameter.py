@@ -237,16 +237,21 @@ class BoolParameter(Parameter):
 
     def __init__(
         self,
-        name,
-        display_name,
-        description,
-        default,
+        name: str,
+        display_name: str,
+        description: str,
+        default: bool,
+        uniform: str|None = None,
+        /,
+        allow_randomize=True
     ):
         self._name = name
         self._display_name = display_name
         self._description = description
         self._default = default
         self._value = default
+        self._uniform = uniform
+        self._allow_randomize = allow_randomize
 
     @property
     def value(self) -> T:
@@ -273,7 +278,8 @@ class BoolParameter(Parameter):
         return self.value
 
     def randomize(self, randomization_parameters):
-        self.value = random.choice([False, True])
+        if self._allow_randomize:
+            self.value = random.choice([False, True])
 
 
 class IntParameter(Parameter, SupportsInt):
@@ -292,7 +298,15 @@ class IntParameter(Parameter, SupportsInt):
         x = cls(*args)
         return x
 
-    def __init__(self, name: str, display_name: str, description: str, minimum: int, maximum: int, default: int):
+    def __init__(
+        self,
+        name: str,
+        display_name: str,
+        description: str,
+        minimum: int,
+        maximum: int,
+        default: int,
+    ):
         self._name = name
         self._display_name = display_name
         self._description = description
@@ -479,7 +493,16 @@ class AngleParameter(FloatParameter):
 
 class Vec2Parameter(Parameter):
 
-    def __init__(self, name: str, display_name: str, description: str, minimum: float, maximum: float, default: tuple[float, float], ):
+    def __init__(
+        self,
+        name: str,
+        display_name: str,
+        description: str,
+        minimum: float,
+        maximum: float,
+        default: tuple[float, float]
+
+    ):
         self._min = minimum
         self._max = maximum
         self._description = description
@@ -547,7 +570,13 @@ class ColorParameter(Parameter):
 
         return x
 
-    def __init__(self, name: str, display_name: str, description: str, default: Tuple[float, float, float, float]):
+    def __init__(
+        self,
+        name: str,
+        display_name: str,
+        description: str,
+        default: Tuple[float, float, float, float],
+    ):
         self._name = name
         self._display_name = display_name
         self._description = description

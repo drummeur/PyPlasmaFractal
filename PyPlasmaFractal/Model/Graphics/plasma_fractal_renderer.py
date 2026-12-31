@@ -109,11 +109,11 @@ class PlasmaFractalRenderer:
         color_function = params.color.algorithm.value
 
         fragment_template_params = {
-            #"MAIN_RENDER_MODE": "only_warp_noise" if params.feedback.show_only_warp_noise and params.feedback.enable else "normal",
+            "MAIN_RENDER_MODE": "only_warp_noise" if params.feedback.show_only_warp_noise and params.feedback.enable else "normal",
             "NOISE_FUNC": noise_function.name,
             "NOISE_MIN": noise_function.min,
             "NOISE_MAX": noise_function.max,
-            #"FB_ENABLED" : "enabled" if params.feedback.enable else "disabled",
+            "FB_ENABLED" : "enabled" if params.feedback.enable else "disabled",
             "FB_BLEND_FUNC": blend_function.name,
             "FB_BLEND_FUNC_UNIFORMS": GlslGenerator.generate_function_params_uniforms(blend_function),
             "FB_BLEND_FUNC_ARGS": GlslGenerator.generate_function_args(blend_function, initial_comma=True),
@@ -127,7 +127,7 @@ class PlasmaFractalRenderer:
             "COLOR_FUNC": color_function.name,
             "COLOR_FUNC_UNIFORMS": GlslGenerator.generate_function_params_uniforms(color_function),
             "COLOR_FUNC_ARGS": GlslGenerator.generate_function_args(color_function, initial_comma=True),
-            #"FB_COLOR_ADJUST_ENABLED": "enabled" if params.color.feedback.enable else "disabled"
+            "FB_COLOR_ADJUST_ENABLED": "enabled" if params.color.feedback.enable else "disabled"
         }
 
         self.program, _ = self.shader_cache.get_or_create_program(fragment_template_params=fragment_template_params)

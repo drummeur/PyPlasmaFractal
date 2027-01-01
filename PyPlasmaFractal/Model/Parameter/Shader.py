@@ -1,3 +1,6 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from abc import (
     ABC,
     abstractmethod,
@@ -142,6 +145,14 @@ class Shader(ABC):
     def apply_preset(self, preset):
         for param in self:
             param.apply_preset(preset["algorithm"]["params"])
+
+    def to_dict(self):
+        preset = {}
+
+        for param in self:
+            preset[param.name] = param.to_dict()
+
+        return preset
 
 class NoiseShader(Shader):
 

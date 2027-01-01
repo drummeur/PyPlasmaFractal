@@ -1,7 +1,5 @@
-import json
 import math
 import random
-from pathlib import Path
 
 from Model.Parameter.Parameter import (
     AlgorithmParameter,
@@ -14,6 +12,69 @@ from Model.Parameter.Parameter import (
 )
 from Model.TypeModel import ShaderType
 
+_noise_descriptions = {
+    "algorithm": [
+        "The algorithm used to generate the noise.",
+        "Different algorithms produce different patterns."
+    ],
+    "speed": [
+        "The speed of the noise.",
+        "Higher values result in faster movement."
+    ],
+    "scale": [
+        "The scale of the noise.",
+        "Higher values result in smaller details."
+    ],
+    "variance": [
+        "The variance of the noise.",
+        "Higher values result in more variation in the pattern."
+    ],
+    "octaves": [
+        "The number of noise octaves for fractal generation.",
+        "Higher values increase detail but are more computationally intensive."
+    ],
+    "gain": [
+        "Multiplicative factor applied to the noise produced in each octave."
+    ],
+    "position_scale_factor": [
+        "The position scale applied to each octave."
+    ],
+    "rotation_angle_increment": [
+        "The rotation applied to each octave."
+    ],
+    "time_scale_factor": [
+        "The time scaling factor applied to each octave."
+    ],
+    "time_offset_increment": [
+        "The time offset applied to each octave."
+    ],
+    "time_offset": [
+        "The initial offset applied to noise generation.",
+        "Note: not implemented."
+    ]
+}
+
+_color_descriptions = {
+    "brightness": [
+        "Adjust the brightness of the grayscale noise, before any colorization is applied.",
+        "Higher values increase the overall intensity of the noise pattern."
+    ],
+    "contrast_steepness": [
+        "Set the contrast steepness of the grayscale noise, before any colorization is applied.",
+        "Higher values result in sharper contrasts between light and dark areas."
+    ],
+    "contrast_midpoint": [
+        "Adjust the contrast midpoint of the grayscale noise, before any colorization is applied.",
+        "Higher values shift the midpoint towards the brighter end of the intensity range."
+    ],
+    "hue_shift": [
+        "Shift the hue of the feedback frame, which causes the hue to change over time."
+    ],
+    "saturation": [
+        "Adjust the saturation of the feedback frame, which causes the saturation to gradually change over time."
+    ]
+}
+
 class NoiseParameters(ParameterGroup):
     def __init__(self, name, display_name, registry):
         super().__init__(name, display_name)
@@ -21,22 +82,10 @@ class NoiseParameters(ParameterGroup):
         self._registry = registry[ShaderType.NOISE]
         noise_default = self._registry["perlin_3d"]
 
-        noise_algorithm_desc = "The algorithm used to generate the noise.\nDifferent algorithms produce different patterns."
-        speed_desc = "The speed of the noise.\nHigher values result in faster movement of the pattern."
-        scale_desc = "The scale of the noise.\nHigher values result in smaller details."
-        variance_desc = "The variance of the noise.\nHigher values result in more variation in the pattern."
-        octaves_desc = "The number of noise octaves for fractal generation.\nHigher values increase detail but can be computationally intensive."
-        gain_desc = "The gain applied to the noise produced in each octave."
-        pos_scale_desc = "The position scale applied to each octave."
-        rotation_desc = "The rotation applied to each octave."
-        time_scale_desc = "The time scaling factor applied to each octave."
-        time_offset_increment_desc = "The time offset applied to each octave."
-        time_offset_desc = "The initial offset applied to noise generation -- NOT IMPLEMENTED"
-
         self.algorithm:AlgorithmParameter
         self.speed: FloatParameter
         self.scale: FloatParameter
-        # self.variance: FloatParameter
+        self.variance: FloatParameter
         self.octaves: IntParameter
         self.gain: FloatParameter
         self.position_scale_factor: FloatParameter
@@ -45,19 +94,17 @@ class NoiseParameters(ParameterGroup):
         self.time_offset_increment: FloatParameter
         self.time_offset: FloatParameter
 
-
-
-        self.insert(AlgorithmParameter("algorithm", "Algorithm", noise_algorithm_desc, ShaderType.NOISE, noise_default))
-        self.insert(FloatParameter("speed", "Speed", speed_desc, False, 0.01, 10.0, 1.0))
-        self.insert(FloatParameter("scale", "Scale", scale_desc, True, 0.01, 100.0, 2.0))
-        # self.insert(FloatParameter("variance", "Variance", variance_desc, False, 0.0, 1.0, 0.0))
-        self.insert(IntParameter("octaves", "Octaves", octaves_desc, 1, 12, 1))
-        self.insert(FloatParameter("gain", "Gain", gain_desc, False, 0.1, 1.0, 0.5))
-        self.insert(FloatParameter("position_scale_factor", "Position Scale", pos_scale_desc, False, 0.1, 10.0, 2.0))
-        self.insert(AngleParameter("rotation_angle_increment", "Rotation", rotation_desc, True, -math.pi, math.pi, 0.0))
-        self.insert(FloatParameter("time_scale_factor", "Time Scale", time_scale_desc, False, 0.1, 2.0, 1.0))
-        self.insert(FloatParameter("time_offset_increment", "Time Offset Increment", time_offset_increment_desc, False, 0.0, 20.0, 0.0))
-        self.insert(FloatParameter("time_offset", "Time Offset", time_offset_desc, False, 0.0, 100.0, 0.0))
+        self.insert(AlgorithmParameter(name:="algorithm", "Algorithm", _noise_descriptions[name], ShaderType.NOISE, noise_default))
+        self.insert(FloatParameter(name:="speed", "Speed", _noise_descriptions[name], False, 0.01, 10.0, 1.0))
+        self.insert(FloatParameter(name:="scale", "Scale", _noise_descriptions[name], True, 0.01, 100.0, 2.0))
+        self.insert(FloatParameter(name:="variance", "Variance", _noise_descriptions[name], False, 0.0, 1.0, 0.0))
+        self.insert(IntParameter(name:="octaves", "Octaves", _noise_descriptions[name], 1, 12, 1))
+        self.insert(FloatParameter(name:="gain", "Gain", _noise_descriptions[name], False, 0.1, 1.0, 0.5))
+        self.insert(FloatParameter(name:="position_scale_factor", "Position Scale", _noise_descriptions[name], False, 0.1, 10.0, 2.0))
+        self.insert(AngleParameter(name:="rotation_angle_increment", "Rotation", _noise_descriptions[name], True, -math.pi, math.pi, 0.0))
+        self.insert(FloatParameter(name:="time_scale_factor", "Time Scale", _noise_descriptions[name], False, 0.1, 2.0, 1.0))
+        self.insert(FloatParameter(name:="time_offset_increment", "Time Offset Increment", _noise_descriptions[name], False, 0.0, 20.0, 0.0))
+        self.insert(FloatParameter(name:="time_offset", "Time Offset", _noise_descriptions[name], False, 0.0, 100.0, 0.0))
 
     def randomize(self, randomization_parameters):
         self.algorithm.value = random.choice(self._registry.functions)
@@ -170,8 +217,8 @@ class FeedbackColorParameters(ParameterGroup):
         self.saturation: FloatParameter
 
         self.insert(BoolParameter("enable", "Enable", "", False))
-        self.insert(FloatParameter("hue_shift", "Hue Shift", "", False, -1.0, 1.0, 0.0))
-        self.insert(FloatParameter("saturation", "Saturation Adjust", "", False, -1.0, 1.0, 0.0))
+        self.insert(FloatParameter(name:="hue_shift", "Hue Shift", _color_descriptions[name], False, -1.0, 1.0, 0.0))
+        self.insert(FloatParameter(name:="saturation", "Saturation Adjust", _color_descriptions[name], False, -1.0, 1.0, 0.0))
 
 
 class ColorParameters(ParameterGroup):
@@ -189,9 +236,9 @@ class ColorParameters(ParameterGroup):
 
         self.feedback: FeedbackColorParameters
 
-        self.insert(FloatParameter("brightness", "Brightness", "", False, 0.0, 2.0, 1.0))
-        self.insert(FloatParameter("contrast_steepness", "Contrast", "", False, 0.001, 50.0, 10.0))
-        self.insert(FloatParameter("contrast_midpoint", "Contrast Midpoint", "", False, 0.0, 1.0, 0.5))
+        self.insert(FloatParameter(name:="brightness", "Brightness", _color_descriptions[name], False, 0.0, 2.0, 1.0))
+        self.insert(FloatParameter(name:="contrast_steepness", "Contrast", _color_descriptions[name], False, 0.001, 50.0, 10.0))
+        self.insert(FloatParameter(name:="contrast_midpoint", "Contrast Midpoint", _color_descriptions[name], False, 0.0, 1.0, 0.5))
         # todo: sigmoid contrast plot
         # f(x) = brightness * (1.0 / (1.0 + math.exp(-contrast_steepness * (x - contrast_midpoint))))
         self.insert(AlgorithmParameter("algorithm", "Algorithm", "", ShaderType.COLOR, colorization_default))
@@ -207,6 +254,7 @@ class ColorParameters(ParameterGroup):
         self.algorithm.value = self._registry[preset[self.name][self.algorithm.name]["name"]]
 
         super().apply_preset(preset)
+
 
 class RandomizationParameters:
 
@@ -253,7 +301,6 @@ class ShaderParameters:
         self.color.reset()
         self.speed.reset()
 
-
     def apply_preset(self, preset: dict):
         self.reset()
 
@@ -264,5 +311,12 @@ class ShaderParameters:
         self.feedback.apply_preset(preset)
         self.color.apply_preset(preset)
 
+    def to_dict(self):
+        preset = {
+            "speed": self.speed.value,
+            "noise": self.noise.to_dict(),
+            "feedback": self.feedback.to_dict(),
+            "color": self.color.to_dict()
+        }
 
-
+        return preset

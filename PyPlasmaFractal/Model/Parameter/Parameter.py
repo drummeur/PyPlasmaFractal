@@ -1,4 +1,14 @@
 from __future__ import annotations
+from typing import (
+    TYPE_CHECKING,
+    Iterable,
+    Generic,
+    SupportsFloat,
+    SupportsInt,
+    Tuple,
+    TypeVar,
+    assert_type,
+)
 
 import random
 
@@ -12,19 +22,18 @@ from math import (
     cos,
     sin,
 )
-from typing import (
-    Generic,
-    SupportsFloat,
-    SupportsInt,
-    Tuple,
-    TypeVar,
-    assert_type,
-)
+
 
 from imgui_bundle import (
     ImVec2,
     ImVec4,
 )
+
+from Model.TypeModel import ShaderType
+
+if TYPE_CHECKING:
+    from Model.Parameter.Shader import Shader
+    from Model.Parameter.ShaderFunctionParameters import RandomizationParameters
 
 T = TypeVar("T")
 
@@ -59,7 +68,10 @@ class Parameter(ABC, Generic[T]):
 
     @property
     def description(self) -> str:
-        return self._description
+        if isinstance(self._description, list):
+            return "\n".join(self._description)
+        else:
+            return self._description
 
     @property
     def default(self) -> T:
@@ -78,28 +90,34 @@ class Parameter(ABC, Generic[T]):
     def __str__(self) -> str:
         pass
 
-    def reset(self):
+    def reset(self) -> None:
         self.value = self.default
 
     @abstractmethod
     def randomize(self, randomization_parameters):
         pass
 
-    def apply_preset(self, preset):
+    def apply_preset(
+        self,
+        preset: dict
+    ):
         self.value = preset[self.name]
+
+    def to_dict(self):
+        return self.value
 
 class ParameterGroup(Parameter):
 
-    def __init__(self, name, display_name):
+    def __init__(
+        self,
+        name: str,
+        display_name: str
+    ):
         self._name = name
         self._display_name = display_name
         self._parameters = []
         self._mapping = {}
         self._description = ""
-
-    @property
-    def name(self):
-        return self._name
 
     @property
     def value(self) -> T:
@@ -109,21 +127,27 @@ class ParameterGroup(Parameter):
     def type_name(self) -> str:
         return "parameter_group"
 
-    def insert(self, parameter: Parameter | ParameterGroup):
+    def insert(
+        self,
+        parameter: Parameter | ParameterGroup
+    ) -> None:
         self._parameters.append(parameter)
         self._mapping[parameter.name] = parameter
         setattr(self, parameter.name, parameter)
 
-    def __getitem__(self, key):
+    def __getitem__(
+        self,
+        key: str
+    ) -> Parameter:
         try:
             return self._mapping[key]
         except KeyError:
             raise KeyError(key)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._parameters)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         name = self.name
         size = len(self)
         return f"ParameterGroup({name}: {size})"
@@ -131,7 +155,7 @@ class ParameterGroup(Parameter):
     def __str__(self) -> str:
         return self.display_name
 
-    def __iter__(self):
+    def __iter__(self) -> Iterable:
         yield from self.value
 
     def keys(self):
@@ -148,7 +172,10 @@ class ParameterGroup(Parameter):
         for param in self:
             param.reset()
 
-    def randomize(self, randomization_parameters):
+    def randomize(
+        self,
+        randomization_parameters: RandomizationParameters
+    ):
         for param in self:
             param.randomize(randomization_parameters)
 
@@ -156,15 +183,24 @@ class ParameterGroup(Parameter):
         for param in self:
             param.apply_preset(preset[self.name])
 
+    def to_dict(self):
+        preset = {}
+
+        for param in self:
+            preset[param.name] = param.to_dict()
+
+        return preset
+
+
 class AlgorithmParameter(Parameter):
 
     def __init__(
         self,
-        name,
-        display_name,
-        description,
-        function_type,
-        default,
+        name: str,
+        display_name: str,
+        description: str | list[str],
+        function_type: ShaderType,
+        default: Shader,
     ):
         self._cache = {}
         self._name = name
@@ -220,6 +256,14 @@ class AlgorithmParameter(Parameter):
         # the application of the correct algorithm has to be handled outside this class
         self.value.apply_preset(preset)
 
+    def to_dict(self):
+        preset = {
+            "name": self.value.name,
+            "params": self.value.to_dict()
+        }
+
+        return preset
+
 
 class BoolParameter(Parameter):
 
@@ -239,18 +283,16 @@ class BoolParameter(Parameter):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         default: bool,
-        uniform: str|None = None,
         /,
-        allow_randomize=True
+        allow_randomize: bool=True
     ):
         self._name = name
         self._display_name = display_name
         self._description = description
         self._default = default
         self._value = default
-        self._uniform = uniform
         self._allow_randomize = allow_randomize
 
     @property
@@ -302,7 +344,7 @@ class IntParameter(Parameter, SupportsInt):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         minimum: int,
         maximum: int,
         default: int,
@@ -372,7 +414,7 @@ class FloatParameter(Parameter, SupportsFloat):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         logarithmic: bool,
         minimum: float | int,
         maximum: float | int,
@@ -408,22 +450,6 @@ class FloatParameter(Parameter, SupportsFloat):
         self._value = value
 
     @property
-    def name(self) -> str:
-        return self._name
-
-    @property
-    def display_name(self) -> str:
-        return self._display_name
-
-    @property
-    def description(self) -> str:
-        return self._description
-
-    @property
-    def default(self) -> float | int:
-        return self._default
-
-    @property
     def type_name(self) -> str:
         return "float"
 
@@ -453,7 +479,7 @@ class AngleParameter(FloatParameter):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         logarithmic: bool,
         minimum: float | int,
         maximum: float | int,
@@ -497,7 +523,7 @@ class Vec2Parameter(Parameter):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         minimum: float,
         maximum: float,
         default: tuple[float, float]
@@ -554,6 +580,9 @@ class Vec2Parameter(Parameter):
 
         self.value = (x, y)
 
+    def to_dict(self):
+        return [self.x, self.y]
+
 
 class ColorParameter(Parameter):
 
@@ -574,7 +603,7 @@ class ColorParameter(Parameter):
         self,
         name: str,
         display_name: str,
-        description: str,
+        description: str | list[str],
         default: Tuple[float, float, float, float],
     ):
         self._name = name
@@ -626,3 +655,6 @@ class ColorParameter(Parameter):
         a = random.uniform(0, 1)
 
         self.value = (r, g, b, a)
+
+    def to_dict(self):
+        return [self.red, self.green, self.blue, self.alpha]

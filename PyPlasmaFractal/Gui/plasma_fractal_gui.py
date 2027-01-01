@@ -72,7 +72,7 @@ class PlasmaFractalGui:
         self.notifications = NotificationManager[GuiNotification]()
 
         # Initialize tab objects
-        self.presets_tab = PresetsTab(self.presets, self.params)
+        self.presets_tab = PresetsTab(self.ioman, self.params)
         self.recording_tab = RecordingTab(Path("./recordings"), 60, self.notifications)
 
     def update(self):

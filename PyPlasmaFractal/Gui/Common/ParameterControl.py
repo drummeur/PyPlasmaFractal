@@ -24,6 +24,8 @@ from Model.Parameter.Parameter import (
     Vec2Parameter,
 )
 
+from Util import clamp
+
 _VEC2_PLOT_AXIS_EXTRA_FACTOR = 1.1
 
 
@@ -257,8 +259,8 @@ def _update_vec2_bounded(
     param: Vec2Parameter,
     value: ImVec2
 ):
-    x = max(min(param.max, value[0]), param.min)
-    y = max(min(param.max, value[1]), param.min)
+    x = clamp(value[0], param.min, param.max)
+    y = clamp(value[1], param.min, param.max)
     param.value = (x,y)
 
 
